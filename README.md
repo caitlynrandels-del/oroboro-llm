@@ -4,6 +4,22 @@
 
 No external pre-trained weights. No other data sources. Only the public repositories under `caitlynrandels-del`.
 
+## Browser Version (clickable, no install)
+
+Open the single-file app:
+
+- **Raw HTML (works immediately):** https://raw.githubusercontent.com/caitlynrandels-del/oroboro-llm/main/index.html  
+  (save it and open in a browser, or use a raw-to-html viewer)
+
+- **After enabling GitHub Pages:** https://caitlynrandels-del.github.io/oroboro-llm/
+
+To enable Pages (one-time):
+1. Go to the repository → Settings → Pages
+2. Source: Deploy from a branch → Branch: `main` / `/ (root)` → Save
+3. Wait 1–2 minutes, then the link above works
+
+The page loads the full corpus client-side from your `oroboro-unified-whole` repository and runs the isolate → retrieve → reconcile pipeline entirely in the browser.
+
 ## What This Is
 
 This is a Retrieval-Augmented Generation (RAG) system whose entire knowledge base is the consolidated corpus extracted from every public repository on the account.
@@ -25,9 +41,9 @@ Queries are processed according to the framework itself:
 3. **Reconcile** them into a single observable response
 4. The result matches what would be obtained by processing the whole GitHub corpus together
 
-A secondary Markov-chain generator is also trained on the same corpus for free-form continuation.
+A secondary Markov-chain generator is also trained on the same corpus for free-form continuation (Python version).
 
-## Quick Start
+## Quick Start (Python)
 
 ```bash
 # Clone this repo
@@ -52,7 +68,8 @@ print(llm.answer("Genesis and the origin", mode="markov"))
 
 ## Files
 
-- `oroboro_llm.py` — the full model (index + retrieval + reconciliation + Markov)
+- `index.html` — browser version (loads corpus client-side)
+- `oroboro_llm.py` — the full Python model (index + retrieval + reconciliation + Markov)
 - `README.md` — this file
 - `kb.json` — (downloaded at runtime from the unified-whole repository)
 
