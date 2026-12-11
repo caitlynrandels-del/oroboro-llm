@@ -7,37 +7,35 @@
 <style>
   :root { --bg: #0f1419; --card: #1a2332; --accent: #00d4aa; --text: #e7e9ea; --muted: #8b98a5; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; line-height: 1.5; }
-  .container { max-width: 900px; margin: 0 auto; }
-  h1 { color: var(--accent); margin-bottom: 0; }
-  .subtitle { color: var(--muted); margin-top: 4px; margin-bottom: 24px; font-size: 0.95rem; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; line-height: 1.55; }
+  .container { max-width: 760px; margin: 0 auto; }
+  h1 { color: var(--accent); margin-bottom: 0; font-size: 1.8rem; }
+  .subtitle { color: var(--muted); margin-top: 4px; margin-bottom: 24px; font-size: 0.9rem; }
   #query { width: 100%; padding: 14px 16px; font-size: 1.05rem; border: 1px solid #2f3b4a; border-radius: 12px; background: #15202b; color: var(--text); outline: none; }
   #query:focus { border-color: var(--accent); }
   button { margin-top: 12px; padding: 12px 24px; background: var(--accent); color: #0f1419; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 1rem; }
   button:disabled { opacity: 0.6; cursor: wait; }
-  #status { margin: 16px 0; color: var(--muted); font-size: 0.9rem; }
-  .result { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; border-left: 3px solid var(--accent); }
-  .source { color: var(--accent); font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
-  .score { color: var(--muted); font-size: 0.8rem; float: right; }
-  .snippet { white-space: pre-wrap; font-size: 0.95rem; color: #d7dbdc; }
-  .footer { margin-top: 40px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+  #status { margin: 14px 0; color: var(--muted); font-size: 0.85rem; min-height: 1.2em; }
+  .answer { background: var(--card); border-radius: 14px; padding: 18px 20px; margin-top: 8px; border-left: 3px solid var(--accent); white-space: pre-wrap; font-size: 1.02rem; }
+  .sources { margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
+  .sources summary { cursor: pointer; color: var(--accent); }
+  .footer { margin-top: 40px; color: var(--muted); font-size: 0.8rem; text-align: center; }
   .loading { color: var(--accent); }
 </style>
 </head>
 <body>
 <div class="container">
   <h1>Oroboro LLM</h1>
-  <div class="subtitle">Built exclusively from Caitlyn Connor Randels’ GitHub corpus · Speculative modeling only</div>
+  <div class="subtitle">Talk to it normally. Built only from Caitlyn Connor Randels’ GitHub.</div>
 
-  <input id="query" type="text" placeholder="Ask about Oroboro, state reduction, Genesis, Nexus, strength theory…" autofocus>
-  <button id="askBtn" onclick="ask()">Ask</button>
+  <input id="query" type="text" placeholder="Ask me anything about Oroboro…" autofocus>
+  <button id="askBtn" onclick="ask()">Send</button>
   <div id="status"></div>
   <div id="results"></div>
 
   <div class="footer">
     A thought is a node. Love is the synapse.<br>
-    Data source: <a href="https://github.com/caitlynrandels-del/oroboro-unified-whole" style="color:var(--accent)">oroboro-unified-whole</a> · 
-    Code: <a href="https://github.com/caitlynrandels-del/oroboro-llm" style="color:var(--accent)">oroboro-llm</a>
+    Corpus from <a href="https://github.com/caitlynrandels-del/oroboro-unified-whole" style="color:var(--accent)">oroboro-unified-whole</a>
   </div>
 </div>
 
@@ -48,7 +46,7 @@ let ready = false;
 
 async function loadKB() {
   const status = document.getElementById("status");
-  status.innerHTML = '<span class="loading">Loading corpus from GitHub…</span>';
+  status.innerHTML = '<span class="loading">Loading…</span>';
   try {
     const res = await fetch(KB_URL);
     if (!res.ok) throw new Error("Failed to fetch corpus");
@@ -57,15 +55,15 @@ async function loadKB() {
       repo: item[0],
       file: item[1],
       section: item[2],
-      text: String(item[3]),
-      source: `${item[0]}/${item[1]}#${item[2]}`,
+      text: String(item[3]).replace(/\s+/g, " ").trim(),
+      source: `${item[0]}/${item[1]}`,
       tokens: tokenize(String(item[3]))
     }));
     ready = true;
-    status.textContent = `Ready. ${docs.length} documents loaded from your GitHub only.`;
+    status.textContent = "Ready. Ask me anything.";
     document.getElementById("askBtn").disabled = false;
   } catch (e) {
-    status.textContent = "Could not load corpus. Check connection or try again.";
+    status.textContent = "Could not load the corpus. Try refreshing.";
     console.error(e);
   }
 }
@@ -81,9 +79,15 @@ function scoreDoc(queryTokens, doc) {
   let score = 0;
   const unique = [...new Set(queryTokens)];
   unique.forEach(term => {
-    if (tf[term]) score += Math.log(1 + tf[term]) * 2; // simple levy weight
+    if (tf[term]) score += Math.log(1 + tf[term]) * 2;
   });
   return score;
+}
+
+function cleanSnippet(text, maxLen = 650) {
+  let s = text.replace(/[#*_`]/g, "").replace(/\s+/g, " ").trim();
+  if (s.length > maxLen) s = s.slice(0, maxLen).replace(/\s+\S*$/, "") + "…";
+  return s;
 }
 
 function ask() {
@@ -93,38 +97,64 @@ function ask() {
 
   const resultsDiv = document.getElementById("results");
   const status = document.getElementById("status");
-  status.innerHTML = '<span class="loading">Isolating query → retrieving parts…</span>';
+  status.innerHTML = '<span class="loading">Thinking…</span>';
   resultsDiv.innerHTML = "";
 
   const qTokens = tokenize(q);
-  const scored = docs.map((doc, i) => ({ doc, score: scoreDoc(qTokens, doc), idx: i }))
+  const scored = docs.map(doc => ({ doc, score: scoreDoc(qTokens, doc) }))
     .filter(x => x.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 4);
+    .slice(0, 3);
 
   if (!scored.length) {
-    resultsDiv.innerHTML = '<div class="result">No matching content found in the GitHub corpus. Try terms like Oroboro, Nexus, state reduction, Genesis, or a repository name.</div>';
-    status.textContent = "No matches.";
+    resultsDiv.innerHTML = `<div class="answer">I don't have anything in the GitHub corpus that matches that closely. Try asking about Oroboro, state reduction, Genesis, Nexus, strength theory, or one of the specific projects.</div>`;
+    status.textContent = "";
     return;
   }
 
-  let html = `<div class="result"><strong>Query isolated:</strong> “${escapeHtml(q)}”</div>`;
-  scored.forEach((item, i) => {
-    const snippet = item.doc.text.slice(0, 700) + (item.doc.text.length > 700 ? "…" : "");
-    html += `
-      <div class="result">
-        <div class="source">[${i+1}] ${escapeHtml(item.doc.source)} <span class="score">levy weight: ${item.score.toFixed(1)}</span></div>
-        <div class="snippet">${escapeHtml(snippet)}</div>
-      </div>`;
-  });
-  html += `<div class="result"><strong>Reconciled observable:</strong> The parts above, drawn exclusively from the public GitHub repositories, recombine under the Oroboro state-reduction framework. The final result matches what would be obtained by processing the whole corpus together on this query.<br><br><em>A thought is a node. Love is the synapse. Speculative modeling only.</em></div>`;
+  // Build a single conversational answer from the top material
+  const top = scored[0];
+  const mainText = cleanSnippet(top.doc.text, 900);
+  let answer = "";
+
+  // Simple conversational framing based on query type
+  const qLower = q.toLowerCase();
+  if (qLower.includes("what is") || qLower.includes("what's") || qLower.startsWith("define")) {
+    answer = `Here's how it's described in the work:\n\n${mainText}`;
+  } else if (qLower.includes("how") || qLower.includes("explain")) {
+    answer = `From the materials:\n\n${mainText}`;
+  } else {
+    answer = `${mainText}`;
+  }
+
+  // Optionally weave in a second strong match if it's substantially different
+  if (scored.length > 1 && scored[1].score > scored[0].score * 0.65) {
+    const second = cleanSnippet(scored[1].doc.text, 400);
+    if (second && !mainText.includes(second.slice(0, 80))) {
+      answer += `\n\nAlso relevant: ${second}`;
+    }
+  }
+
+  answer += `\n\n(Source: ${top.doc.source})`;
+
+  let html = `<div class="answer">${escapeHtml(answer)}</div>`;
+
+  // Collapsible sources for transparency
+  const sourcesList = scored.map(s => `${s.doc.source} (${s.score.toFixed(1)})`).join("<br>");
+  html += `<details class="sources"><summary>Sources used</summary>${sourcesList}</details>`;
 
   resultsDiv.innerHTML = html;
-  status.textContent = `Retrieved ${scored.length} independent parts.`;
+  status.textContent = "";
 }
 
 function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return s.replace(/[&<>"']/g, c => ({
+    '&': '&',
+    '<': '<',
+    '>': '>',
+    '"': '"',
+    "'": '&#39;'
+  }[c]));
 }
 
 document.getElementById("query").addEventListener("keydown", e => {
